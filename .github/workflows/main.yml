@@ -1,0 +1,9 @@
+GitHub Actions (Windows Server)
+         ↓
+    ngrok Tunnel
+         ↓
+   Public Internet
+         ↓
+  Your Computer (Remote Desktop Client)
+         ↓
+   Connected to Windows! ✓
