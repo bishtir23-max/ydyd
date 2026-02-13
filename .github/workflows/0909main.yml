@@ -1,0 +1,74 @@
+name: RDP Setup with ngrok
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp-setup:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Download and extract ngrok
+      run: |
+        echo "Downloading ngrok..."
+        Invoke-WebRequest -Uri "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip" -OutFile "ngrok.zip"
+        Expand-Archive -Path "ngrok.zip" -DestinationPath "C:\" -Force
+        echo "ngrok extracted to C:\"
+    
+    - name: Authenticate ngrok
+      run: |
+        echo "Authenticating ngrok with token..."
+        C:\ngrok.exe authtoken "${{ secrets.NGROK_AUTO_TOKEN }}"
+        echo "ngrok authenticated"
+    
+    - name: Enable RDP Service
+      run: |
+        echo "Enabling RDP service..."
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0 -Force
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name 'SecurityLayer' -Value 0 -Force
+        echo "RDP service enabled"
+    
+    - name: Start ngrok tunnel for RDP
+      run: |
+        echo "Starting ngrok tunnel on port 3389..."
+        Start-Process -FilePath "C:\ngrok.exe" -ArgumentList "tcp 3389" -WindowStyle Hidden
+        echo "Waiting for tunnel to establish..."
+        Start-Sleep -Seconds 25
+    
+    - name: Display RDP Connection URL
+      run: |
+        echo "Fetching ngrok tunnel URL..."
+        $attempts = 0
+        while ($attempts -lt 15) {
+          try {
+            $response = Invoke-WebRequest -Uri "http://localhost:4040/api/tunnels" -UseBasicParsing
+            $data = $response.Content | ConvertFrom-Json
+            if ($data.tunnels.Count -gt 0) {
+              $tunnel_url = $data.tunnels[0].public_url
+              echo ""
+              echo "====================================================="
+              echo "    RDP CONNECTION INFORMATION"
+              echo "====================================================="
+              echo "Tunnel URL: $tunnel_url"
+              echo "====================================================="
+              echo ""
+              echo "Steps to connect:"
+              echo "1. Open Remote Desktop Connection on your computer"
+              echo "2. Enter the connection string above"
+              echo "3. Click Connect"
+              echo "4. Use your Windows username and password"
+              echo ""
+              break
+            }
+          } catch {
+            $attempts++
+            echo "Waiting... (attempt $attempts/15)"
+            Start-Sleep -Seconds 2
+          }
+        }
+    
+    - name: Keep RDP Active
+      run: |
+        echo "RDP tunnel is active for 30 minutes..."
+        Start-Sleep -Seconds 1800
+        echo "Session ended"
